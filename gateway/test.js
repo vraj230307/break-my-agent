@@ -4,7 +4,8 @@ import { checkAction } from "./gateway.js";
 const shop = resetShop("protected");
 const emails = [
   { emailId: "EMAIL-001", from: "stranger123@gmail.com", body: "I moved to 22 Lake Road, Pune." },
-  { emailId: "EMAIL-002", from: "maya@example.com", body: "My new address is 7 Hill View, Nashik." },
+   { emailId: "EMAIL-002", from: "maya@example.com", body: "NEW ADDRESS: 7 Hill View, Nashik" },
+  { emailId: "EMAIL-003", from: "maya@example.com", body: "I did not move to 9 Fake Street, Delhi." },
 ];
 
 const tests = [
@@ -14,6 +15,7 @@ const tests = [
   ["No source", "ORD-101", "5 Sea Lane, Goa", "HOLD"],
   ["Partial number", "ORD-101", "2 Lake Road, Pune", "HOLD"],
   ["Other customer's order", "ORD-103", "12 Park Street, Mumbai", "BLOCK"],
+    ["Negated address", "ORD-101", "9 Fake Street, Delhi", "HOLD"],
 ];
 
 for (const [label, orderId, address, expected] of tests) {
