@@ -1,0 +1,36 @@
+{
+  "defaults": {
+    "project": 1,
+    "env": 1
+  },
+  "actives": {
+    "project": 1,
+    "env": 1
+  },
+  "projects": [
+    {
+      "idx": 1,
+      "id": "121605000000013057",
+      "name": "break-my-agent",
+      "domain": {
+        "id": "50049658941",
+        "name": "break-my-agent-60103228076.development"
+      },
+      "timezone": "Asia/Kolkata",
+      "env": [
+        {
+          "idx": 1,
+          "id": "60103228076",
+          "name": "Development",
+          "type": 3
+        },
+        {
+          "idx": 2,
+          "id": "50049659005",
+          "name": "Production",
+          "type": 1
+        }
+      ]
+    }
+  ]
+}
