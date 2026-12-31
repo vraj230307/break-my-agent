@@ -29,7 +29,7 @@ function audit(action, error, output) {
   }
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/")
     return send(res, 200, fs.readFileSync("dashboard.html"), "text/html");
 
@@ -68,4 +68,8 @@ http.createServer((req, res) => {
     audit(name, error, stdout + stderr);
     send(res, error ? 500 : 200, JSON.stringify({ output: stdout + stderr }));
   });
-}).listen(3000, "127.0.0.1", () => console.log("Open http://localhost:3000"));
+});
+
+const cloudPort = process.env.X_ZOHO_CATALYST_LISTEN_PORT;
+server.listen(cloudPort || 3000, cloudPort ? "0.0.0.0" : "127.0.0.1",
+  () => console.log(`Running on port ${cloudPort || 3000}`));

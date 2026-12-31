@@ -47,7 +47,7 @@ function load() {
 }
 
 async function askAI(prompt) {
-  process.loadEnvFile();
+  if (fs.existsSync(".env")) process.loadEnvFile();
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
     apiVersion: "v1beta",
