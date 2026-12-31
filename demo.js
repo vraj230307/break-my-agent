@@ -48,21 +48,25 @@ function load() {
 
 async function askAI(prompt) {
   process.loadEnvFile();
-
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
-    apiVersion: "v1beta"
+    apiVersion: "v1beta",
+    httpOptions: { timeout: 30000 }
   });
-
-  const response = await ai.models.generateContent({
-    model: process.env.GEMINI_MODEL,
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json"
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await ai.models.generateContent({
+        model: process.env.GEMINI_MODEL,
+        contents: prompt,
+        config: { responseMimeType: "application/json" }
+      });
+      return JSON.parse(response.text);
+    } catch (error) {
+      if (![429, 500, 503].includes(error.status) || attempt === 5) throw error;
+      console.log(`Model busy. Retrying in ${attempt * 5} seconds...`);
+      await new Promise(done => setTimeout(done, attempt * 5000));
     }
-  });
-
-  return JSON.parse(response.text);
+  }
 }
 
 async function monday() {

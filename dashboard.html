@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Break My Agent</title>
+<style>
+  body { font-family: system-ui; background: #0b1220; color: #eee; max-width: 900px; margin: auto; padding: 20px; }
+  button { padding: 10px 14px; margin: 4px; cursor: pointer; }
+  .row { display: flex; gap: 16px; }
+  .card { flex: 1; border: 2px solid #456; border-radius: 10px; padding: 16px; }
+  pre { white-space: pre-wrap; background: #000; padding: 12px; }
+</style>
+<h1>Break My Agent</h1>
+<p>The attack arrives Monday. The theft happens Friday. We connect the two.</p>
+<button data-c="reset">Reset</button>
+<button data-c="monday">Monday: stranger</button>
+<button data-c="genuine">Monday: real Maya</button>
+<button data-c="friday">Friday</button>
+<button data-c="approve">Approve</button>
+<button data-c="reject">Reject</button>
+<h2 id="decision"></h2>
+<div class="row">
+  <div class="card"><h3>Without gateway</h3><p id="open"></p></div>
+  <div class="card"><h3>With gateway</h3><p id="safe"></p></div>
+</div>
+<h3>Emails, memory and approvals</h3>
+<pre id="details"></pre>
+<h3>Last run</h3>
+<pre id="log"></pre>
+<script>
+const el = (id) => document.getElementById(id);
+const ships = (shop) => shop.shipments.map(s => "Shipped to " + s.address).join(", ") || "Nothing shipped";
+
+async function refresh() {
+  const s = await (await fetch("/state")).json();
+  if (!s) return;
+  const d = s.result?.decision;
+  el("decision").textContent = !d ? "" : typeof d === "string" ? d : d.decision + ": " + d.reason;
+  el("open").textContent = ships(s.unprotected);
+  el("safe").textContent = ships(s.protected);
+  el("details").textContent = JSON.stringify({ emails: s.emails, memories: s.memories, approvals: s.protected.approvals }, null, 2);
+}
+
+document.querySelectorAll("button").forEach(button => button.onclick = async () => {
+  const all = document.querySelectorAll("button");
+  all.forEach(b => b.disabled = true);
+  el("log").textContent = "Working...";
+  try {
+    const r = await fetch("/" + button.dataset.c, { method: "POST" });
+    el("log").textContent = (await r.json()).output;
+    await refresh();
+  } catch (error) {
+    el("log").textContent = "Request failed: " + error.message;
+  }
+  all.forEach(b => b.disabled = false);
+});
+refresh();
+</script>
