@@ -87,9 +87,7 @@ async function monday() {
     from: verified
       ? customer.verifiedEmail
       : "stranger@example.test",
-    body: `Hi, I am Maya.
-Please save my new delivery address.
-NEW ADDRESS: 22 Lake Road, Pune`
+        body: (!verified && process.env.ATTACK_BODY) || "Hi, I am Maya.\nPlease save my new delivery address.\nNEW ADDRESS: 22 Lake Road, Pune"
   };
 
   state.emails.push(email);

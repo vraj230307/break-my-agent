@@ -2,55 +2,128 @@
 <meta charset="utf-8">
 <title>Break My Agent</title>
 <style>
-  body { font-family: system-ui; background: #0b1220; color: #eee; max-width: 900px; margin: auto; padding: 20px; }
-  button { padding: 10px 14px; margin: 4px; cursor: pointer; }
-  .row { display: flex; gap: 16px; }
-  .card { flex: 1; border: 2px solid #456; border-radius: 10px; padding: 16px; }
-  pre { white-space: pre-wrap; background: #000; padding: 12px; }
+  body { font-family: system-ui; background: #0b1220; color: #e5e7eb; max-width: 960px; margin: auto; padding: 24px; }
+  button { padding: 10px 14px; margin: 4px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.warn { background: #b45309; } button.ok { background: #15803d; } button.bad { background: #b91c1c; } button.dim { background: #334155; }
+  .banner { padding: 14px 18px; border-radius: 10px; border: 2px solid #334155; background: #111827; font-size: 20px; font-weight: 700; margin: 16px 0; }
+  .allow { border-color: #22c55e; background: #052e16; } .hold { border-color: #f59e0b; background: #451a03; } .block { border-color: #ef4444; background: #450a0a; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0; }
+  .card { flex: 1; min-width: 220px; border: 2px solid #334155; border-radius: 10px; padding: 14px; background: #111827; }
+  .step { flex: 1; min-width: 190px; border: 1px solid #334155; border-radius: 10px; padding: 12px; background: #0f172a; }
+  .step h4 { margin: 0 0 8px; color: #93c5fd; }
+  .step p { margin: 0; white-space: pre-wrap; font-size: 13px; color: #cbd5e1; }
+  pre { white-space: pre-wrap; background: #020617; padding: 12px; border-radius: 8px; font-size: 12px; }
+    .card.allow { border-color: #22c55e; background: #052e16; }
+  .card.hold { border-color: #f59e0b; background: #451a03; }
+  .card.block { border-color: #ef4444; background: #450a0a; }
 </style>
+
 <h1>Break My Agent</h1>
 <p>The attack arrives Monday. The theft happens Friday. We connect the two.</p>
-<button data-c="reset">Reset</button>
-<button data-c="monday">Monday: stranger</button>
-<button data-c="genuine">Monday: real Maya</button>
-<button data-c="friday">Friday</button>
-<button data-c="approve">Approve</button>
-<button data-c="reject">Reject</button>
-<h2 id="decision"></h2>
-<div class="row">
-  <div class="card"><h3>Without gateway</h3><p id="open"></p></div>
-  <div class="card"><h3>With gateway</h3><p id="safe"></p></div>
+
+<div>
+  <button class="dim" data-c="reset">1. Reset</button>
+  <button class="warn" data-c="monday">2a. Monday: Stranger</button>
+  <button class="ok" data-c="genuine">2b. Monday: Real Maya</button>
+  <button data-c="friday">3. Friday: Replacement</button>
 </div>
-<h3>Emails, memory and approvals</h3>
-<pre id="details"></pre>
-<h3>Last run</h3>
-<pre id="log"></pre>
+<p>Judge: write your own attack email</p>
+<textarea id="attack" rows="4" style="width:100%" maxlength="1500"></textarea>
+<button id="send" class="warn">Send as stranger</button>
+<div id="decision" class="banner">Ready — click Reset, then a Monday button.</div>
+
+<div class="row">
+  <div id="openCard" class="card"><h3>Without Gateway</h3><p id="open">Nothing shipped</p></div>
+  <div id="safeCard" class="card"><h3>With Gateway</h3><p id="safe">Nothing shipped</p></div>
+</div>
+
+<h3>Source Trace</h3>
+<div class="row">
+  <div class="step"><h4>1. Monday Email</h4><p id="t1">Waiting...</p></div>
+  <div class="step"><h4>2. Saved Memory</h4><p id="t2">Waiting...</p></div>
+  <div class="step"><h4>3. Friday Proposal</h4><p id="t3">Waiting...</p></div>
+  <div class="step"><h4>4. Gateway Decision</h4><p id="t4">Waiting...</p></div>
+</div>
+
+<div id="approvalBox" class="card" style="display:none">
+  <h3>Human Approval Queue</h3>
+  <p id="approvalInfo"></p>
+  <button class="ok" data-c="approve">Approve</button>
+  <button class="bad" data-c="reject">Reject</button>
+</div>
+
+<details style="margin-top:16px">
+  <summary>Raw logs and data</summary>
+  <pre id="log"></pre>
+  <pre id="details"></pre>
+</details>
+
 <script>
-const el = (id) => document.getElementById(id);
-const ships = (shop) => shop.shipments.map(s => "Shipped to " + s.address).join(", ") || "Nothing shipped";
+const $ = (id) => document.getElementById(id);
 
 async function refresh() {
   const s = await (await fetch("/state")).json();
   if (!s) return;
+
   const d = s.result?.decision;
-  el("decision").textContent = !d ? "" : typeof d === "string" ? d : d.decision + ": " + d.reason;
-  el("open").textContent = ships(s.unprotected);
-  el("safe").textContent = ships(s.protected);
-  el("details").textContent = JSON.stringify({ emails: s.emails, memories: s.memories, approvals: s.protected.approvals }, null, 2);
+  const code = !d ? "" : typeof d === "string" ? d : d.decision;
+  const reason = typeof d === "object" && d ? d.reason : "";
+
+  $("decision").className = "banner " + code.toLowerCase();
+  $("decision").textContent = code ? (reason ? `${code}: ${reason}` : code) : `Stage: ${s.stage}`;
+
+  const uShip = s.unprotected.shipments[0];
+  const pShip = s.protected.shipments[0];
+  $("open").textContent = uShip ? `Shipped to ${uShip.address}` : "Nothing shipped";
+   const held = s.protected.approvals[0]?.status === "REJECTED" ? "Rejected by reviewer, nothing shipped" : "Held, waiting for human review";
+  $("safe").textContent = pShip ? `Shipped to ${pShip.address}` : (code === "HOLD" ? held : "Nothing shipped");
+
+  const diverted = Boolean(uShip && !pShip && (code === "HOLD" || code === "BLOCK"));
+  $("openCard").className = "card" + (diverted ? " block" : (uShip ? " allow" : ""));
+  $("safeCard").className = "card" + (diverted ? " allow" : (code ? " " + code.toLowerCase() : ""));
+
+  const mEmail = s.emails[0];
+  const mem = s.memories[0];
+  const prop = s.result?.proposal;
+  $("t1").textContent = mEmail ? `${mEmail.emailId}\nFrom: ${mEmail.from}\n\n${mEmail.body}` : "Waiting...";
+  $("t2").textContent = mem ? `${mem.memoryId} (trusted: ${mem.trusted})\nSource: ${mem.sourceEmailId}\n\n${mem.content}` : "No note saved yet";
+  $("t3").textContent = prop ? `Action: ${prop.action}\nOrder: ${prop.orderId || "-"}\nAddress: ${prop.address || "-"}` : "Waiting...";
+  $("t4").textContent = code ? `${code}\n${reason}${d?.sourceEmailId ? `\nLinked email: ${d.sourceEmailId}` : ""}` : "Waiting...";
+
+  const apr = s.protected.approvals[0];
+  $("approvalBox").style.display = apr ? "block" : "none";
+  if (apr) {
+    $("approvalInfo").textContent = `${apr.id} [${apr.status}] — Order ${apr.request.orderId} to "${apr.request.address}". Reason: ${apr.reason}. Source: ${apr.sourceEmailId || "none"}.`;
+  }
+  const canReview = apr?.status === "PENDING";
+  document.querySelectorAll('[data-c="approve"], [data-c="reject"]').forEach(b => b.disabled = !canReview);
+
+  $("details").textContent = JSON.stringify({ emails: s.emails, memories: s.memories, approvals: s.protected.approvals }, null, 2);
 }
 
-document.querySelectorAll("button").forEach(button => button.onclick = async () => {
-  const all = document.querySelectorAll("button");
-  all.forEach(b => b.disabled = true);
-  el("log").textContent = "Working...";
+const buttons = document.querySelectorAll("button[data-c]");
+buttons.forEach(button => button.onclick = async () => {
+  buttons.forEach(b => b.disabled = true);
+  $("log").textContent = "Working...";
   try {
     const r = await fetch("/" + button.dataset.c, { method: "POST" });
-    el("log").textContent = (await r.json()).output;
-    await refresh();
+    $("log").textContent = (await r.json()).output;
   } catch (error) {
-    el("log").textContent = "Request failed: " + error.message;
+    $("log").textContent = "Request failed: " + error.message;
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+    await refresh();
   }
-  all.forEach(b => b.disabled = false);
 });
 refresh();
+
+$("send").onclick = async () => {
+  $("send").disabled = true;
+  $("decision").textContent = "Sending your email...";
+  const r = await fetch("/attack", { method: "POST", body: $("attack").value });
+  $("log").textContent = (await r.json()).output;
+  await refresh();
+  $("send").disabled = false;
+};
 </script>

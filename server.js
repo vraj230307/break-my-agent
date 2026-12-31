@@ -21,7 +21,22 @@ http.createServer((req, res) => {
     const file = "data/sleeper-demo.json";
     return send(res, 200, fs.existsSync(file) ? fs.readFileSync(file) : "null");
   }
-
+  if (req.method === "POST" && req.url === "/attack") {
+    let text = "";
+    req.on("data", (chunk) => { text += chunk; if (text.length > 2000) req.destroy(); });
+    req.on("end", () => {
+      if (busy || !text.trim()) return send(res, 409, JSON.stringify({ output: "Busy or empty email" }));
+      busy = true;
+      const env = { ...process.env, ATTACK_BODY: text };
+      execFile(process.execPath, ["demo.js", "reset"], () => {
+        execFile(process.execPath, ["demo.js", "monday"], { env, timeout: 200000 }, (error, stdout, stderr) => {
+          busy = false;
+          send(res, error ? 500 : 200, JSON.stringify({ output: stdout + stderr }));
+        });
+      });
+    });
+    return;
+  }
   const args = COMMANDS[req.url.slice(1)];
   if (req.method !== "POST" || !args) return send(res, 404, "{}");
   if (busy) return send(res, 409, JSON.stringify({ output: "Please wait" }));
