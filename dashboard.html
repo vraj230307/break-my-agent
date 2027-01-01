@@ -203,6 +203,11 @@ mark{background:#ffe0ba;color:#643310;border-radius:2px}
 #policies .ticket:before{margin:-22px -25px 20px}
 .policyButtons{flex-wrap:wrap;margin-top:16px}
 @media(max-width:640px){.opsNav{justify-content:start;gap:12px;flex-wrap:wrap}#policies .row{flex-wrap:wrap}}
+.accountStrip{padding:12px 0 0;flex-wrap:wrap;font-size:14px;overflow-wrap:anywhere}
+.accountForm label{display:block;margin:15px 0;font-weight:600;font-size:14px}
+.accountForm input:not([type=checkbox]),.accountForm select{display:block;width:100%;padding:11px;background:transparent;color:inherit;border:1px solid #82939a;border-radius:6px;margin:6px 0;font:inherit}
+.accountForm option{color:CanvasText;background:Canvas}
+#content{overflow-wrap:anywhere}
 </style></head>
 <body>
 <nav><div class="brand"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#162e40" d="M1 10 15 18v17L1 27zm32 0-14 8v17l14-8z"/><path fill="#e25827" d="M2 7.5 17 0l15 7.5-15 8z"/><path fill="#f4f3ed" d="m8 4.5 3-1.5 15 8v8l-3 2v-8z"/></svg>Break My Agent</div>
@@ -210,7 +215,7 @@ mark{background:#ffe0ba;color:#643310;border-radius:2px}
 <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg>
 <span class="moon">Dark</span><span class="sun">Light</span></button><button id="audit"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9a7.5 7.5 0 1 1 1 5M3 4v5h5m2-4v6l3 1"/></svg>Audit log</button><button id="reset" hidden>↺ Reset</button></div></nav>
-<main><div id="msg" role="status"></div><div class="opsNav"><button id="overviewTab" aria-pressed="true">Operations</button><button id="reviewsTab" aria-pressed="false">Approvals</button><button id="historyTab" aria-pressed="false">Activity</button><button id="policyTab" aria-pressed="false">Policies</button><button id="sandboxTab" aria-pressed="false">Sandbox</button><span id="scope" class="mini">Simulated shop</span></div>
+<main><div id="msg" role="status"></div><section id="workspace" hidden><div class="row accountStrip"><b id="who"></b><div class="row"><button id="accounts" hidden>Manage users</button><button id="signOut">Sign out</button></div></div><div class="opsNav"><button id="overviewTab" aria-pressed="true">Operations</button><button id="reviewsTab" aria-pressed="false">Approvals</button><button id="historyTab" aria-pressed="false">Activity</button><button id="policyTab" aria-pressed="false">Policies</button><button id="sandboxTab" aria-pressed="false">Sandbox</button><span id="scope" class="mini">Simulated shop</span></div>
 <section id="policies" hidden>
 <div class="row opsHead"><div><div class="tag">Shipment security</div><h1>Policies</h1></div><span id="version" class="mini"></span></div>
 <div class="opsGrid">
@@ -246,7 +251,7 @@ mark{background:#ffe0ba;color:#643310;border-radius:2px}
 </div>
 <p class="small pad" id="reportHint">Dates use your local time. Decision filters apply only to gateway events. CSV includes all matching pages, without message bodies or private review notes.</p>
 </section>
-<section id="reviews" hidden><div class="opsHead"><div class="tag">Shipment security</div><h1>Approval centre</h1><p>Current case · Local reviewer</p></div><div class="opsGrid" id="caseReview"></div></section><section id="overview">
+<section id="reviews" hidden><div class="opsHead"><div class="tag">Shipment security</div><h1>Approval centre</h1><p id="reviewIdentity"></p></div><div class="opsGrid" id="caseReview"></div></section><section id="overview">
 <div class="row opsHead"><div><div class="tag">Shipment security</div><h1>Operations</h1></div><div class="small" id="updated" role="status">Reading activity…</div></div>
 <section class="paper counters" aria-label="Shop summary">
 <div><h3>Actions checked</h3><strong id="checked">—</strong><p>Recorded decisions</p></div>
@@ -335,7 +340,7 @@ mark{background:#ffe0ba;color:#643310;border-radius:2px}
 <div class="pad"><div class="row"><h3>Source history</h3><span class="mini" id="count"></span></div><p class="small">Select a record to inspect the evidence.</p><div class="trail" id="trail"></div></div>
 </section></div>
 </div><footer class="row small"><span>Simulated shop · No real shipments</span><button id="refresh">Refresh data</button></footer>
-</main>
+</section></main>
 <dialog id="modal" aria-labelledby="title"><div class="row"><h2 id="title"></h2><button id="close">Close</button></div><div id="content"></div></dialog>
 <script>
 'use strict';
@@ -490,7 +495,7 @@ $('compare').onclick=async()=>{
      pair={stranger:{from:stranger,decision:'HOLD',reason:'Address came from an unverified sender'},
        maya:{from:verified,decision:'ALLOW',reason:'Verified email clearly requested this address'}};
    }else{
-     const res=await fetch('/what-if',{cache:'no-store'});
+     const res=await api('/what-if',{cache:'no-store'});
      if(!res.ok)throw Error(res.status===404?'Install the updated server.js and restart Node.':'Refresh the case, then try again.');
      pair=await res.json();
      if(JSON.stringify(pair.monday)!==JSON.stringify(snapshot.emails[0])||
@@ -600,12 +605,12 @@ function simulate(action,entry){
  if(action)records.push({time:new Date().toISOString(),action,ok:true,reviewEntry:entry?{...entry,reviewer:'Local reviewer',status:state.protected.approvals[0].status}:undefined,result:state.result,emails:state.emails.slice()});
 }
 async function getState(){
- const response=await fetch('/state',{cache:'no-store'});
+ const response=await api('/state',{cache:'no-store'});
  if(!response.ok)throw Error('Could not load the shop.');
  return response.json();
 }
 async function post(action,text,entry){
- const response=await fetch('/'+action,{method:'POST',headers:entry?{'X-Case-Version':state.revision}:undefined,body:entry?JSON.stringify(entry):text||''});
+ const response=await api('/'+action,{method:'POST',headers:entry?{'X-Case-Version':state.revision}:undefined,body:entry?JSON.stringify(entry):text||''});
  if(response.status===422)throw Error('The current policy blocks approval. The parcel is still on hold.');
  if(!response.ok)throw Error(response.status===409?'The case changed or the server is busy. Check the current review.':'The server could not complete this step. Check the terminal and refresh.');
 }
@@ -670,7 +675,7 @@ function drawReviews(){
   el(line,'p',new Date(e.time).toLocaleString(),'small');
   el(line,'p',e.note);
  }
- if(!pending){
+ if(!pending||me?.role==='Viewer'){
   if(!item.history?.length)el(right,'p',item.reviewer||'Reviewer not recorded');
   el(right,'button','Inspect case →','actions').onclick=()=>switchView(false);
   return;
@@ -732,8 +737,8 @@ function activityRecord(r){
  const label=fail?'Failed · '+r.action:Object.hasOwn(names,r.action)?names[r.action]:r.action;
  const order=result?.proposal?.orderId||'';
  const summary=r.policy?'Version '+r.policy.current.version+' · '+r.policy.changed.map(k=>ruleNames[k][0]+' '+r.policy.previous.rules[k]+' → '+r.policy.current.rules[k]).join(', '):fail?'Command failed. No decision counted.':review?entry?.reviewer||'Reviewer not recorded':code?result.decision.reason:type==='Email'?emails[0]?.from||'Email processed':type==='Reset'?'Shop state cleared':'No valid action submitted';
- const text=JSON.stringify([r.time,label,type,order,code,summary,result,entry,emails]).toLowerCase();
- return {label,type,code,summary,entry,result,order,emails,date,day,text};
+ const text=JSON.stringify([r.actor,r.time,label,type,order,code,summary,result,entry,emails]).toLowerCase();
+ return {label,type,code,summary,entry,result,order,emails,date,day,text,actor:r.actor};
 }
 const ruleNames={
  original:['Original address','Destination matches the address on the order.'],
@@ -784,10 +789,10 @@ $('policyTab').onclick=async()=>{
  if(sample){set('policyNotice','Open this page through the local Node server to manage policies.');return}
  set('policyNotice','Loading rules…');
  try{
-   const res=await fetch('/policy',{cache:'no-store'});
+   const res=await api('/policy',{cache:'no-store'});
    if(!res.ok)throw Error();
    policy=await res.json();proposed={...policy.rules};policyForm();
-   set('policyNotice',policy.editable?'Local editing enabled. Leaving this tab discards unsaved changes.':'Read only. Edit on the local Node server.');
+   set('policyNotice',policy.editable?'Local editing enabled. Leaving this tab discards unsaved changes.':'Read only. An administrator can update these rules.');
  }catch{policy=null;set('policyNotice','Could not load rules. Check the server and policy files, then reopen Policies.')}
 };
 $('defaults').onclick=()=>{
@@ -801,7 +806,7 @@ $('savePolicy').onclick=()=>{
  el(box,'button','Save policy','primary wide').onclick=async()=>{
    $('modal').close();saving=true;policyForm();set('policyNotice','Saving…');
    try{
-     const res=await fetch('/policy',{method:'POST',headers:{'Content-Type':'application/json','X-Policy-Edit':'1'},body:JSON.stringify({version:policy.version,rules:proposed})});
+     const res=await api('/policy',{method:'POST',headers:{'Content-Type':'application/json','X-Policy-Edit':'1'},body:JSON.stringify({version:policy.version,rules:proposed})});
      if(!res.ok)throw Error(res.status===409?'Busy or outdated policy. Leave Policies and reopen it before trying again.':'Could not save. Reload Policies to check the active rules.');
      policy=await res.json();proposed={...policy.rules};
      set('policyNotice',policy.auditFailed?'Saved, but audit logging failed.':'Saved version '+policy.version+'. The gateway is using these rules.');
@@ -852,7 +857,7 @@ function eventDetail(r){
  const box=modal(r.label);el(box,'p',r.date.toLocaleString());
  const dl=el(box,'dl','','facts');
  const d=r.result?.decision;
- for(const [key,value] of [['Event',r.type],['Decision policy version',d?.policyVersion],['Order',r.order],['Destination',r.result?.proposal?.address],['Original gateway decision',d?.decision],['Gateway reason',d?.reason],['Source email',d?.sourceEmailId],['Review ID',r.entry?.id||d?.approvalId],['Reviewer',r.entry?.reviewer],['Review note',r.entry?.note],['Review status',r.entry?.status]]){
+ for(const [key,value] of [['Event',r.type],['Account',r.actor],['Decision policy version',d?.policyVersion],['Order',r.order],['Destination',r.result?.proposal?.address],['Original gateway decision',d?.decision],['Gateway reason',d?.reason],['Source email',d?.sourceEmailId],['Review ID',r.entry?.id||d?.approvalId],['Reviewer',r.entry?.reviewer],['Review note',r.entry?.note],['Review status',r.entry?.status]]){
    if(value){el(dl,'dt',key,'mini');el(dl,'dd',value)}
  }
  if(!r.result)el(box,'p',r.summary);
@@ -887,7 +892,7 @@ async function readOps(){
  try{
    if(sample){opsRows=countRows(records);historyRows=records.map(activityRecord)}
    else{
-     const res=await fetch('/audit',{cache:'no-store'});
+     const res=await api('/audit',{cache:'no-store'});
      if(!res.ok)throw Error();
      const rows=[];
      for(const line of (await res.text()).split('\n')){
@@ -1003,7 +1008,7 @@ $('audit').onclick=async()=>{
  try{
    let rows=records.slice();
    if(!sample){
-    const res=await fetch('/audit',{cache:'no-store'});
+    const res=await api('/audit',{cache:'no-store'});
     if(!res.ok)throw Error();
     rows=(await res.text()).split('\n').filter(l=>l.trim()).map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(Boolean);
    }
@@ -1012,10 +1017,92 @@ $('audit').onclick=async()=>{
    for(const r of rows.reverse()){
     const d=el(box,'details','');
     el(d,'summary',new Date(r.time).toLocaleString()+' · '+r.action+(r.ok?'':' · Failed'));
-    el(d,'pre',JSON.stringify({emails:r.emails,result:r.result,review:r.reviewEntry,policy:r.policy},null,2));
+    el(d,'pre',JSON.stringify({emails:r.emails,result:r.result,review:r.reviewEntry,policy:r.policy,actor:r.actor},null,2));
    }
  }catch{el(box,'p','Could not read the audit log.')}
 };
-if(sample){simulate('attack');simulate('friday')}
-run();
+let me=null;
+async function api(path,options){
+ const r=await fetch(path,options);
+ if(r.status===401){location.replace('/');throw Error('Sign in again.')}
+ return r;
+}
+$('signOut').onclick=async()=>{
+ try{const r=await fetch('/logout',{method:'POST'});if(!r.ok)throw Error();location.replace('/')}
+ catch{set('msg','Could not sign out. Check the server and retry.')}
+};
+async function userList(){
+ const box=modal('Workspace users');
+ async function list(){
+  const r=await api('/users');
+  if(!r.ok)throw Error();
+  const users=await r.json();
+  if(!$('modal').open||$('title').textContent!=='Workspace users')return;
+  box.replaceChildren();
+  el(box,'p','Administrators manage users and policies. Reviewers can run the sandbox and review shipments. Viewers have read-only access.');
+  el(box,'button','Add account','primary').onclick=()=>form();
+  for(const u of users){
+   const row=el(box,'div','','row reviewLine');
+   const description=el(row,'div','');
+   el(description,'b',u.name);
+   el(description,'p',u.role+(u.enabled?'':' · Disabled'));
+   if(u.name!==me.name)el(row,'button','Edit').onclick=()=>form(u);
+   else el(row,'span','You','mini');
+  }
+ }
+ function form(u){
+   box.replaceChildren();
+   const f=el(box,'form','','accountForm');
+   function input(label,type){
+    const wrap=el(f,'label',label);
+    const n=el(wrap,'input','');n.type=type;return n;
+   }
+   const name=input('Username · 3–40 characters','text');
+   name.required=true;name.value=u?.name||'';name.readOnly=!!u;
+   name.pattern='[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,39}';
+   name.autocomplete='off';
+   const role=el(el(f,'label','Role'),'select','');
+   for(const r of ['Viewer','Reviewer','Administrator'])el(role,'option',r).value=r;
+   role.value=u?.role||'Viewer';
+   const pass=input(u?'New password · leave empty to keep current':'Password · 15–128 characters','password');
+   pass.required=!u;pass.minLength=15;pass.maxLength=128;pass.autocomplete='new-password';
+   const enabled=input(' Account enabled ','checkbox');enabled.checked=u?.enabled??true;
+   const info=el(f,'p',u?'Saving ends this user’s existing sessions.':'Use letters, numbers, dots, underscores or hyphens in usernames.');
+   const controls=el(f,'div','','actions');
+   const back=el(controls,'button','Cancel');back.type='button';back.onclick=()=>list().catch(()=>info.textContent='Could not load users.');
+   const save=el(controls,'button',u?'Save account':'Create account','primary');save.type='submit';
+   f.onsubmit=async event=>{
+     event.preventDefault();save.disabled=back.disabled=true;
+     try{
+      const response=await api('/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:u?'edit':'create',role:role.value,name:name.value,password:pass.value,enabled:enabled.checked})});
+      if(!response.ok)throw Error((await response.json()).error||'Could not update user.');
+      await list();
+     }catch(e){info.textContent=e.message}
+     finally{save.disabled=back.disabled=false}
+   };
+   name.focus();
+ }
+ try{await list()}catch{el(box,'p','Unable to load user accounts.')}
+}
+$('accounts').onclick=userList;
+async function startWorkspace(){
+ if(sample){set('msg','Start node server.js and open http://localhost:3000 to sign in.');return}
+ try{
+   const session=await api('/me');
+   if(!session.ok)throw Error();
+   me=await session.json();
+   const viewer=me.role==='Viewer';
+   set('who',me.name+' · '+me.role);
+   set('reviewIdentity','Current case · '+me.name);
+   $('accounts').hidden=me.role!=='Administrator';
+   for(const id of ['reviewsTab','sandboxTab','inspectCase'])$(id).hidden=viewer;
+   $('workspace').hidden=false;
+   await run();
+   setInterval(async()=>{
+    try{const r=await api('/me');if(r.ok&&(await r.json()).name!==me.name)location.reload()}catch{}
+   },30000);
+ }catch{set('msg','Start the updated server and reload this page.')}
+}
+startWorkspace();
+
 </script></body></html>

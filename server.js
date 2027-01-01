@@ -1,3 +1,4 @@
+import {authorize,setupMessage} from "./access.js";
 import {readPolicy,updatePolicy,choices,defaults} from "./gateway/policy.js";
 import { review } from "./gateway/approvals.js";
 import { createHash } from "node:crypto";
@@ -20,12 +21,12 @@ function send(res, code, body, type = "application/json") {
 }
 
 // Adds one line per action. Reset does not erase this file.
-function audit(action, error, output, reviewEntry) {
+function audit(action, error, output, reviewEntry, actor) {
   try {
     const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : null;
     fs.mkdirSync("data", { recursive: true });
     fs.appendFileSync(AUDIT, JSON.stringify({
-      time: new Date().toISOString(), action, ok: !error, reviewEntry,
+      time: new Date().toISOString(), action, ok: !error, reviewEntry, actor,
       emails: state?.emails, result: state?.result
     }) + "\n");
   } catch (e) {
@@ -55,7 +56,7 @@ function handleReview(req,res,action){
       delete s.revision;
       const item=s.protected.approvals.find(a=>a.id===body.id&&a.status==='PENDING');
       if(!item||s.result?.decision?.approvalId!==item.id)return send(res,409,'{}');
-      const entry={action,note:body.note.trim(),time:new Date().toISOString(),reviewer:'Local reviewer'};
+      const entry={action,note:body.note.trim(),time:new Date().toISOString(),reviewer:req.actor.name};
       if(action==='verify'){
         if(item.verificationRequested)return send(res,409,'{}');
         item.verificationRequested=true;
@@ -67,19 +68,20 @@ function handleReview(req,res,action){
       (item.history??=[]).push(entry);
       fs.writeFileSync(STATE+'.tmp',JSON.stringify(s,null,2));
       fs.renameSync(STATE+'.tmp',STATE);
-      audit(action,null,'',{...entry,id:item.id,status:item.status});
+      audit(action,null,'',{...entry,id:item.id,status:item.status},req.actor.name);
       return send(res,200,'{}');
     }catch{return send(res,500,'{}')}
   });
 }
 
 const server = http.createServer((req, res) => {
+  if(!authorize(req,res))return;
   if (req.method === "GET" && req.url === "/")
     return send(res, 200, fs.readFileSync("dashboard.html"), "text/html");
 
   if(req.url==='/policy'){
     res.setHeader?.('Cache-Control','no-store');
-    const editable=!process.env.X_ZOHO_CATALYST_LISTEN_PORT &&
+    const editable=req.actor.role==="Administrator" && !process.env.X_ZOHO_CATALYST_LISTEN_PORT &&
       req.socket?.remoteAddress==='127.0.0.1' &&
       /^(localhost|127\.0\.0\.1):3000$/.test(req.headers.host);
     const view=()=>JSON.stringify({...readPolicy(),choices,defaults,editable});
@@ -100,7 +102,7 @@ const server = http.createServer((req, res) => {
         const result=updatePolicy(body);
         if(result.status!==200)return send(res,result.status,'{}');
         const {previous,current,changed}=result;
-        const record={action:'policy',time:current.updated,ok:true,policy:{previous,current,changed}};
+        const record={action:'policy',actor:req.actor.name,time:current.updated,ok:true,policy:{previous,current,changed}};
         try{fs.appendFileSync(AUDIT,JSON.stringify(record)+'\n')}
         catch{return send(res,200,JSON.stringify({...JSON.parse(view()),auditFailed:true}))}
         send(res,200,view());
@@ -158,8 +160,8 @@ const server = http.createServer((req, res) => {
       execFile(process.execPath, ["demo.js", "reset"], () => {
         execFile(process.execPath, ["demo.js", "monday"], { env, timeout: 200000 }, (error, stdout, stderr) => {
           busy = false;
-          audit("attack", error, stdout + stderr);
-          send(res, error ? 500 : 200, JSON.stringify({ output: stdout + stderr }));
+          audit("attack", error, null, null, req.actor.name);
+          send(res, error ? 500 : 200, JSON.stringify({ output: error ? "Simulation failed" : "Complete" }));
         });
       });
     });
@@ -175,11 +177,13 @@ const server = http.createServer((req, res) => {
   busy = true;
   execFile(process.execPath, ["demo.js", ...args], { timeout: 200000 }, (error, stdout, stderr) => {
     busy = false;
-    audit(name, error, stdout + stderr);
-    send(res, error ? 500 : 200, JSON.stringify({ output: stdout + stderr }));
+    audit(name, error, null, null, req.actor.name);
+    send(res, error ? 500 : 200, JSON.stringify({ output: error ? "Simulation failed" : "Complete" }));
   });
 });
 
-const cloudPort = process.env.X_ZOHO_CATALYST_LISTEN_PORT;
-server.listen(cloudPort || 3000, cloudPort ? "0.0.0.0" : "127.0.0.1",
-  () => console.log(`Running on port ${cloudPort || 3000}`));
+if(process.env.X_ZOHO_CATALYST_LISTEN_PORT)throw Error('Local account storage requires a local server. Configure hosted identity and durable storage before deployment.');
+server.listen(3000,'127.0.0.1',()=>{
+ console.log('Open http://localhost:3000');
+ setupMessage();
+});

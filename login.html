@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Break My Agent</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:#f4f3ed;color:#152938;font:16px/1.5 system-ui}main{width:min(100%,420px)}header{font-weight:750;letter-spacing:-.7px;font-size:21px;display:flex;align-items:center;gap:9px;margin-bottom:24px}form{padding:32px;border-radius:10px;border:1px solid #89939766;background:#fffefa;position:relative;overflow:hidden}form:before{content:"";position:absolute;inset:0 0 auto;height:6px;background:repeating-linear-gradient(-55deg,#426279 0 15px,transparent 15px 23px,#e56735 23px 38px,transparent 38px 46px)}
+h1{font:normal 37px Georgia;letter-spacing:-1px;margin:0 0 10px}p{font-size:14px;margin:4px 0 14px}label{display:block;margin:15px 0;font-size:14px;font-weight:600}input,button{font:inherit;font-size:16px;display:block;padding:11px;border-radius:6px;width:100%;border:1px solid #85939a;margin-top:4px;background:transparent;color:inherit}button{background:#152938;color:white;cursor:pointer}small{display:block;margin-top:16px} [hidden]{display:none!important}
+@media(prefers-color-scheme:dark){body{color:#fff5db;background:#101a24}form{background:#192734}button{color:#142432;background:#fff5db}}
+</style></head>
+<body><main><header><svg width="32" height="35" viewBox="0 0 34 36"><path fill="currentColor" d="M1 10 15 18v17L1 27zm32 0-14 8v17l14-8z"/><path fill="#e25827" d="M2 7.5 17 0l15 7.5-15 8z"/></svg>Break My Agent</header>
+<form id="signin"><h1 id="heading">Sign in</h1><p id="tip">Use your local workspace account.</p>
+<label id="codeLabel" hidden>Setup code<input id="setup" autocomplete="off"></label>
+<label>Username<input required id="username" autocomplete="username" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,39}" title="3–40 characters, starting with a letter or number"></label>
+<label>Password<input required id="pass" type="password" autocomplete="current-password" minlength="15" maxlength="128"></label>
+<p id="message" role="alert"></p><button id="go">Sign in →</button></form><small>Local workspace · Simulated shop</small></main>
+<script>
+const first=FIRST_SETUP,$=id=>document.getElementById(id);
+if(first){
+ $('heading').textContent='Create administrator';$('tip').textContent='Paste the private code from your server terminal. Choose a username and a password of 15–128 characters.';
+ $('codeLabel').hidden=false;$('setup').required=true;$('pass').autocomplete='new-password';$('go').textContent='Create account →';
+}
+$('signin').onsubmit=async e=>{
+ e.preventDefault();$('go').disabled=true;
+ try{
+ const response=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('username').value,password:$('pass').value,setup:$('setup').value.trim()})});
+ if(response.ok)return location.replace('/');
+ $('message').textContent=(await response.json()).error||'Sign-in failed. Try again.';
+ }catch{$('message').textContent='Could not reach the local server.'}
+ finally{$('go').disabled=false}
+};
+</script></body></html>
